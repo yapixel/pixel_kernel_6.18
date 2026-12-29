@@ -26,6 +26,8 @@ inputs:
     required: true
   use_fgetpriority:
     required: true
+  use_rkpvb:
+    required: true
   use_adios:
     required: true
 
@@ -184,6 +186,12 @@ runs:
         if [ "${{ inputs.use_fgetpriority }}" = true ]; then
           cat >> "$CONFIG_FILE" <<-'EOF'
         CONFIG_FGETPRIORITY=y
+        EOF
+        fi
+
+        if [ "${{ inputs.use_rkpvb }}" = true ]; then
+          cat >> "$CONFIG_FILE" <<-'EOF'
+        CONFIG_RKPVB=y
         EOF
         fi
 

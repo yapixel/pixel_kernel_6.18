@@ -74,6 +74,11 @@ on:
         required: true
         default: false
         type: boolean
+      use_rkpvb:
+        description: 'Feature: RKP vb_state Green'
+        required: true
+        default: true
+        type: boolean
       use_droidspaces:
         description: 'Feature: Droidspaces & NTSync'
         required: true
@@ -390,6 +395,15 @@ jobs:
           add_kconfig drivers/Kconfig drivers/fgetpriority/Kconfig
           record fgetpriority fgetpriority https://github.com/aerath-stuff/fgetpriority/commit/ "$TAG"
 
+      - name: Add rkpvb
+        if: inputs.use_rkpvb
+        working-directory: work/common
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          apply_patch rkpvb
+          echo 'obj-$(CONFIG_RKPVB) += rkpvb/' >> drivers/misc/Makefile
+          add_kconfig drivers/misc/Kconfig drivers/misc/rkpvb/Kconfig
+
       - name: Extract Prebuilt Kernel Config
         working-directory: work/common
         run: |
@@ -416,6 +430,7 @@ jobs:
           use_vpnhide: ${{ inputs.use_vpnhide }}
           use_nomount: ${{ inputs.use_nomount }}
           use_fgetpriority: ${{ inputs.use_fgetpriority }}
+          use_rkpvb: ${{ inputs.use_rkpvb }}
           use_adios: ${{ inputs.use_adios }}
 
       - name: Finalize Kernel Config
