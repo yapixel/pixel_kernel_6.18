@@ -227,6 +227,8 @@ jobs:
           # The stock command line has initcall_blacklist=gcma_init, meant for its own GCMA module
           sed -i 's/\bgcma_init\b/gcma_builtin_init/' mm/gcma.c
           grep -Fxq 'core_initcall(gcma_builtin_init);' mm/gcma.c
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          apply_patch aoc_mailbox_no_ack
 
       - name: Add TCP BBRv3
         working-directory: work/common
@@ -547,6 +549,9 @@ jobs:
           awk 'NF == 3 { print $3 "  " $1 ".img" }' anykernel/drivers > drivers.sha256
           [ "$(wc -l < drivers.sha256)" -eq 4 ]
           (cd anykernel && sha256sum -c ../drivers.sha256)
+          python3 "$GITHUB_WORKSPACE/.github/scripts/match_firmware_dtb.py" anykernel/vendor_kernel_boot.img
+          digest=$(sha256sum anykernel/vendor_kernel_boot.img | cut -d' ' -f1)
+          sed -i -E "s/^(vendor_kernel_boot [0-9]+) .*/\1 $digest/" anykernel/drivers
           echo "Image $(stat -c %s anykernel/Image) $(sha256sum anykernel/Image | cut -d' ' -f1)" >> anykernel/drivers
           [ "${{ inputs.package_partitions }}" = true ] || rm anykernel/*.img
           cd anykernel && rm -rf .git && zip -r9 "../$ZIP_NAME" *

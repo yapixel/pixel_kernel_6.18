@@ -1,0 +1,29 @@
+--- a/drivers/mailbox/mailbox.c
++++ b/drivers/mailbox/mailbox.c
+@@ -45,6 +45,16 @@
+ 	return idx;
+ }
+ 
++/* The AoC firmware may not acknowledge, the stock driver never waits for it */
++static bool mbox_no_txdone(struct mbox_chan *chan)
++{
++	struct device *client = chan->cl->dev;
++
++	return chan->txdone_method == TXDONE_BY_IRQ && !chan->cl->tx_block &&
++	       client && of_device_is_compatible(client->of_node, "google,aoc") &&
++	       of_device_is_compatible(chan->mbox->dev->of_node, "google,mba-ctrl");
++}
++
+ static void msg_submit(struct mbox_chan *chan)
+ {
+ 	unsigned count, idx;
+@@ -69,7 +79,8 @@
+ 		/* Try to submit a message to the MBOX controller */
+ 		err = chan->mbox->ops->send_data(chan, data);
+ 		if (!err) {
+-			chan->active_req = data;
++			if (!mbox_no_txdone(chan))
++				chan->active_req = data;
+ 			chan->msg_count--;
+ 		}
+ 	}
