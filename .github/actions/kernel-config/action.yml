@@ -16,6 +16,8 @@ inputs:
     required: true
   ksu_debug:
     required: true
+  use_adios:
+    required: true
 
 runs:
   using: "composite"
@@ -138,3 +140,9 @@ runs:
         EOF
         fi
 
+        if [ "${{ inputs.use_adios }}" = true ]; then
+          cat >> "$CONFIG_FILE" <<-'EOF'
+        CONFIG_MQ_IOSCHED_ADIOS=y
+        CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y
+        EOF
+        fi

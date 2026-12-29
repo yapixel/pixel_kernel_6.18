@@ -54,6 +54,11 @@ on:
         required: true
         default: true
         type: boolean
+      use_adios:
+        description: 'Feature: ADIOS I/O Scheduler'
+        required: true
+        default: true
+        type: boolean
       use_ccache:
         description: 'Build: Ccache Speedup'
         required: true
@@ -284,6 +289,13 @@ jobs:
           apply_patch unicode_bypass_fix 2
           apply_patch fuse_bpf_lookup_revalidate
 
+      - name: Add ADIOS I/O Scheduler
+        if: inputs.use_adios
+        working-directory: work/common
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          apply_patch adios
+
       - name: Extract Prebuilt Kernel Config
         working-directory: work/common
         run: |
@@ -305,6 +317,7 @@ jobs:
           midorisu_xx_hook_mode: ${{ inputs.midorisu_xx_hook_mode }}
           midorisu_bk_hook_mode: ${{ inputs.midorisu_bk_hook_mode }}
           ksu_debug: ${{ inputs.ksu_debug }}
+          use_adios: ${{ inputs.use_adios }}
 
       - name: Finalize Kernel Config
         working-directory: work/common
