@@ -573,3 +573,27 @@ jobs:
           name: build-info-${{ inputs.ksu_variant }}
           path: dist/
           retention-days: 7
+
+      - name: Write Build Summary
+        if: ${{ !cancelled() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+          COMPILE_RESULT: ${{ steps.compile.outcome }}
+          MODULES_RESULT: ${{ steps.modules.outcome }}
+          LAYOUTS_RESULT: ${{ steps.layouts.outcome }}
+          PACKAGE_URL: ${{ steps.package.outputs.artifact-url }}
+          VARIANT: ${{ inputs.ksu_variant }}
+          XX_HOOK_MODE: ${{ inputs.midorisu_xx_hook_mode }}
+          BK_HOOK_MODE: ${{ inputs.midorisu_bk_hook_mode }}
+          USE_KSU_DEBUG: ${{ inputs.ksu_debug }}
+          USE_EXTRA_FEATURES: ${{ inputs.use_extra_features }}
+          USE_SUSFS: ${{ inputs.enable_susfs }}
+          USE_ADIOS: ${{ inputs.use_adios }}
+          USE_DROIDSPACES: ${{ inputs.use_droidspaces }}
+          USE_REKERNEL: ${{ inputs.use_rekernel }}
+          USE_VPNHIDE: ${{ inputs.use_vpnhide }}
+          USE_NOMOUNT: ${{ inputs.use_nomount }}
+          USE_FGETPRIORITY: ${{ inputs.use_fgetpriority }}
+          USE_RKPVB: ${{ inputs.use_rkpvb }}
+          PACKAGE_PARTITIONS: ${{ inputs.package_partitions }}
+        run: bash .github/scripts/summary.sh
