@@ -69,6 +69,11 @@ on:
         required: true
         default: true
         type: boolean
+      use_fgetpriority:
+        description: 'Feature: fgetpriority'
+        required: true
+        default: false
+        type: boolean
       use_droidspaces:
         description: 'Feature: Droidspaces & NTSync'
         required: true
@@ -373,6 +378,18 @@ jobs:
           add_kconfig fs/Kconfig fs/nomount/Kconfig
           record NoMount NoMount https://github.com/maxsteeel/nomount/commit/ "$NOMOUNT_TAG"
 
+      - name: Add fgetpriority
+        if: inputs.use_fgetpriority
+        working-directory: work/common
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          checkout_latest_tag https://github.com/aerath-stuff/fgetpriority.git fgetpriority
+          ln -sfn ../fgetpriority/kernel drivers/fgetpriority
+          sed -i '/^obj-\$(CONFIG_KSU)/i obj-$(CONFIG_FGETPRIORITY) += fgetpriority/' drivers/Makefile
+          grep -q "fgetpriority" drivers/Makefile || echo 'obj-$(CONFIG_FGETPRIORITY) += fgetpriority/' >> drivers/Makefile
+          add_kconfig drivers/Kconfig drivers/fgetpriority/Kconfig
+          record fgetpriority fgetpriority https://github.com/aerath-stuff/fgetpriority/commit/ "$TAG"
+
       - name: Extract Prebuilt Kernel Config
         working-directory: work/common
         run: |
@@ -398,6 +415,7 @@ jobs:
           use_rekernel: ${{ inputs.use_rekernel }}
           use_vpnhide: ${{ inputs.use_vpnhide }}
           use_nomount: ${{ inputs.use_nomount }}
+          use_fgetpriority: ${{ inputs.use_fgetpriority }}
           use_adios: ${{ inputs.use_adios }}
 
       - name: Finalize Kernel Config
