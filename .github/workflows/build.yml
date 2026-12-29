@@ -277,6 +277,13 @@ jobs:
             MidoriSU-BK) apply_patch resukisu-manual-hooks ;;
           esac
 
+      - name: Fix Unicode Bypass & FUSE-BPF Leak
+        working-directory: work/common
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          apply_patch unicode_bypass_fix 2
+          apply_patch fuse_bpf_lookup_revalidate
+
       - name: Extract Prebuilt Kernel Config
         working-directory: work/common
         run: |
