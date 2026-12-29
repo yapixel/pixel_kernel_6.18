@@ -89,6 +89,11 @@ on:
         required: true
         default: true
         type: boolean
+      package_partitions:
+        description: 'Build: Package Driver Partitions'
+        required: true
+        default: true
+        type: boolean
       use_ccache:
         description: 'Build: Ccache Speedup'
         required: true
@@ -527,6 +532,32 @@ jobs:
           name: vmlinux-${{ inputs.ksu_variant }}
           path: work/vmlinux.zst
           retention-days: 1
+
+      - name: Package Kernel
+        working-directory: work
+        run: |
+          ZIP_NAME="${{ inputs.ksu_variant == 'None' && 'NoKSU' || inputs.ksu_variant }}_Kernel-$CFG_KERNEL_VERSION-$CFG_DEVICE-$CFG_RELEASE${{ inputs.enable_susfs && inputs.ksu_variant != 'None' && '-SUSFS' || '' }}${{ inputs.use_droidspaces && '-DS' || '' }}${{ inputs.use_adios && '-ADIOS' || '' }}${{ inputs.use_nomount && '-NM' || '' }}${{ inputs.package_partitions && '-Full' || '' }}.zip"
+          git clone --depth 1 --branch pixel-6.18 https://github.com/midori01/AnyKernel3 anykernel
+          cp "$OUT/arch/arm64/boot/Image" anykernel/
+          archive="partitions-$CFG_DEVICE-$CFG_RELEASE.tar.gz"
+          aria2c -q -s16 -x16 -k1M --max-tries=10 --retry-wait=10 "$MIRROR_URL/$archive"
+          tar -I pigz -xf "$archive" -C anykernel
+          cp "$GITHUB_WORKSPACE/.github/config/$CFG_DEVICE.drivers" anykernel/drivers
+          grep -Fxq "release $CFG_RELEASE" anykernel/drivers
+          awk 'NF == 3 { print $3 "  " $1 ".img" }' anykernel/drivers > drivers.sha256
+          [ "$(wc -l < drivers.sha256)" -eq 4 ]
+          (cd anykernel && sha256sum -c ../drivers.sha256)
+          echo "Image $(stat -c %s anykernel/Image) $(sha256sum anykernel/Image | cut -d' ' -f1)" >> anykernel/drivers
+          [ "${{ inputs.package_partitions }}" = true ] || rm anykernel/*.img
+          cd anykernel && rm -rf .git && zip -r9 "../$ZIP_NAME" *
+          echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_ENV"
+
+      - name: Upload Build Artifact
+        id: package
+        uses: actions/upload-artifact@v7
+        with:
+          path: work/${{ env.ZIP_NAME }}
+          archive: false
 
       - name: Collect Build Info
         if: ${{ !cancelled() }}
