@@ -18,6 +18,8 @@ inputs:
     required: true
   use_droidspaces:
     required: true
+  use_rekernel:
+    required: true
   use_adios:
     required: true
 
@@ -150,6 +152,14 @@ runs:
         CONFIG_PID_NS=y
         CONFIG_DEVTMPFS=y
         CONFIG_NTSYNC=y
+        EOF
+        fi
+
+        if [ "${{ inputs.use_rekernel }}" = true ]; then
+          cat >> "$CONFIG_FILE" <<-'EOF'
+        CONFIG_REKERNEL=y
+        CONFIG_REKERNEL_NETWORK=y
+        CONFIG_REKERNEL_LEGACY_NETLINK=y
         EOF
         fi
 

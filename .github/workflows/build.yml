@@ -54,6 +54,11 @@ on:
         required: true
         default: true
         type: boolean
+      use_rekernel:
+        description: 'Feature: Re:Kernel(-X)'
+        required: true
+        default: true
+        type: boolean
       use_droidspaces:
         description: 'Feature: Droidspaces & NTSync'
         required: true
@@ -294,6 +299,31 @@ jobs:
           . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
           apply_patch fix_sysvipc_kabi
 
+      - name: Add Re:Kernel
+        if: inputs.use_rekernel
+        working-directory: work/common
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          REKERNEL_DIR="$WORK/ReKernel"
+          REKERNEL_X_DIR="$WORK/ReKernel_X"
+          checkout_latest_tag https://github.com/Sakion-Team/Re-Kernel "$REKERNEL_DIR"
+          record Re:Kernel "$REKERNEL_DIR" https://github.com/Sakion-Team/Re-Kernel/commit/ "$TAG"
+          checkout_latest_tag https://github.com/myflavor/ReKernel-X "$REKERNEL_X_DIR"
+          record Re:Kernel-X "$REKERNEL_X_DIR" https://github.com/myflavor/ReKernel-X/commit/ "$TAG"
+          echo "RKX_VERSION=v$TAG" >> "$GITHUB_ENV"
+          cp -r "$REKERNEL_DIR"/LKM-Source drivers/rekernel
+          sed -i 's/obj-m := rekernel.o/obj-$(CONFIG_REKERNEL) += rekernel.o/' drivers/rekernel/Makefile
+          echo 'obj-$(CONFIG_REKERNEL) += rekernel/' >> drivers/Makefile
+          add_kconfig drivers/Kconfig drivers/rekernel/Kconfig
+          cp -r "$REKERNEL_X_DIR"/LKM-Source drivers/rekernel_x
+          sed -i 's/\bstart_rekernel\b/rkx_start/g; s/\bexit_rekernel\b/rkx_exit/g; s/\bsendMessage\b/rkx_sendMessage/g; s/\bnet_uid_add\b/rkx_net_uid_add/g; s/\bnet_uid_del\b/rkx_net_uid_del/g; s/\bregister_signal\b/rkx_register_signal/g; s/\bunregister_signal\b/rkx_unregister_signal/g; s/\bregister_netfilter\b/rkx_register_netfilter/g; s/\bunregister_netfilter\b/rkx_unregister_netfilter/g; s/\bregister_binder\b/rkx_register_binder/g; s/\bunregister_binder\b/rkx_unregister_binder/g' drivers/rekernel_x/*.{c,h}
+          sed -i 's/obj-m += rekernel_x.o/obj-y += rekernel_x.o/' drivers/rekernel_x/Makefile
+          echo 'obj-y += rekernel_x/' >> drivers/Makefile
+          # Both only support C Binder, but the stock command line has binder.impl=rust
+          sed -i 's/^int binder_use_rust = IS_ENABLED(CONFIG_ANDROID_BINDER_IPC_RUST);$/int binder_use_rust;/; s/\tbinder_use_rust = true;$/\tbinder_use_rust = false;/' drivers/android/binder_pick.c
+          grep -q '^int binder_use_rust;$' drivers/android/binder_pick.c
+          ! grep -q 'binder_use_rust = true' drivers/android/binder_pick.c || fail "Rust Binder can still be selected"
+
       - name: Fix Unicode Bypass & FUSE-BPF Leak
         working-directory: work/common
         run: |
@@ -330,6 +360,7 @@ jobs:
           midorisu_bk_hook_mode: ${{ inputs.midorisu_bk_hook_mode }}
           ksu_debug: ${{ inputs.ksu_debug }}
           use_droidspaces: ${{ inputs.use_droidspaces }}
+          use_rekernel: ${{ inputs.use_rekernel }}
           use_adios: ${{ inputs.use_adios }}
 
       - name: Finalize Kernel Config
