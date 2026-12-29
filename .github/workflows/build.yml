@@ -171,6 +171,12 @@ jobs:
           sed -i 's/\bgcma_init\b/gcma_builtin_init/' mm/gcma.c
           grep -Fxq 'core_initcall(gcma_builtin_init);' mm/gcma.c
 
+      - name: Add TCP BBRv3
+        working-directory: work/common
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          apply_patch bbrv3
+
       - name: Add KernelSU
         if: inputs.ksu_variant != 'None'
         working-directory: work/common

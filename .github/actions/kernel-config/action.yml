@@ -37,6 +37,9 @@ runs:
         CONFIG_LOG_BUF_SHIFT=23
         CONFIG_TMPFS_XATTR=y
         CONFIG_TMPFS_POSIX_ACL=y
+        CONFIG_TCP_CONG_ADVANCED=y
+        CONFIG_TCP_CONG_BBR=y
+        CONFIG_TCP_CONG_BBR3=y
         EOF
 
         if [ "${{ inputs.variant }}" != None ]; then
