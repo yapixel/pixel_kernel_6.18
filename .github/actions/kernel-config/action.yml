@@ -20,6 +20,8 @@ inputs:
     required: true
   use_rekernel:
     required: true
+  use_vpnhide:
+    required: true
   use_adios:
     required: true
 
@@ -160,6 +162,12 @@ runs:
         CONFIG_REKERNEL=y
         CONFIG_REKERNEL_NETWORK=y
         CONFIG_REKERNEL_LEGACY_NETLINK=y
+        EOF
+        fi
+
+        if [ "${{ inputs.use_vpnhide }}" = true ]; then
+          cat >> "$CONFIG_FILE" <<-'EOF'
+        CONFIG_VPNHIDE=y
         EOF
         fi
 
