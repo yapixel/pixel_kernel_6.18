@@ -99,6 +99,21 @@ on:
         required: false
         default: ''
         type: string
+      kernel_localversion:
+        description: 'Spoof: Kernel Name (blank for auto)'
+        required: false
+        default: ''
+        type: string
+      build_timestamp:
+        description: 'Spoof: Build Time (blank for now)'
+        required: false
+        default: ''
+        type: string
+      build_user_host:
+        description: 'Spoof: Builder (user@host)'
+        required: false
+        default: 'midori@build-host'
+        type: string
 
 permissions:
   contents: read
@@ -148,11 +163,13 @@ jobs:
 
       - name: Setup Build Environment
         env:
-          BUILDER: midori@build-host
+          BUILDER: ${{ inputs.build_user_host }}
+          BUILD_TIMESTAMP: ${{ inputs.build_timestamp }}
         run: |
           . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
           work="$GITHUB_WORKSPACE/work"
           [[ "$BUILDER" == *?@?* ]] || fail "The builder must look like user@host"
+          [ -z "$BUILD_TIMESTAMP" ] || date -d "$BUILD_TIMESTAMP" > /dev/null
           for dir in build-tools clang-tools rust clang; do echo "$work/$dir/bin" >> "$GITHUB_PATH"; done
           {
             echo "OUT=$work/out"
@@ -403,6 +420,25 @@ jobs:
           apply_patch rkpvb
           echo 'obj-$(CONFIG_RKPVB) += rkpvb/' >> drivers/misc/Makefile
           add_kconfig drivers/misc/Kconfig drivers/misc/rkpvb/Kconfig
+
+      - name: Set Kernel Name
+        working-directory: work/common
+        env:
+          KERNEL_LOCALVERSION: ${{ inputs.kernel_localversion }}
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          if [ -n "$KERNEL_LOCALVERSION" ]; then
+            final_klv="$KERNEL_LOCALVERSION"
+            [[ "$final_klv" =~ ^[A-Za-z0-9._+-]+$ ]] || fail "Invalid kernel name"
+            [[ "$final_klv" == -* ]] || final_klv="-$final_klv"
+          else
+            final_klv="-android17-6-midori${{ inputs.enable_susfs && inputs.ksu_variant != 'None' && '-sus' || '' }}${{ inputs.use_adios && '-adios' || '' }}${{ inputs.use_droidspaces && '-ds' || '' }}${{ inputs.use_nomount && '-nomount' || '' }}"
+          fi
+          # The localversion file seeds the structure randomization, so only the reported release changes
+          tail -1 scripts/setlocalversion | grep -Fq 'echo "${KERNELVERSION}'
+          sed -i '$d' scripts/setlocalversion
+          echo "echo \"\${KERNELVERSION}$final_klv\"" >> scripts/setlocalversion
+          echo "KERNEL_NAME=$final_klv" >> "$GITHUB_ENV"
 
       - name: Extract Prebuilt Kernel Config
         working-directory: work/common
