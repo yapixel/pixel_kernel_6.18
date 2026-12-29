@@ -64,6 +64,11 @@ on:
         required: true
         default: true
         type: boolean
+      use_nomount:
+        description: 'Feature: NoMount'
+        required: true
+        default: true
+        type: boolean
       use_droidspaces:
         description: 'Feature: Droidspaces & NTSync'
         required: true
@@ -353,6 +358,21 @@ jobs:
           . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
           apply_patch adios
 
+      - name: Add NoMount
+        if: inputs.use_nomount
+        working-directory: work/common
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . "$GITHUB_WORKSPACE/.github/scripts/lib.sh"
+          git clone --filter=blob:none https://github.com/maxsteeel/nomount.git NoMount
+          NOMOUNT_TAG=$(gh release view --repo maxsteeel/nomount --json tagName -q .tagName 2>/dev/null || git -C NoMount describe --tags $(git -C NoMount rev-list --tags -n 1))
+          git -C NoMount checkout "tags/$NOMOUNT_TAG"
+          ln -sfn ../NoMount/kernel/src fs/nomount
+          echo 'obj-$(CONFIG_NOMOUNT) += nomount/' >> fs/Makefile
+          add_kconfig fs/Kconfig fs/nomount/Kconfig
+          record NoMount NoMount https://github.com/maxsteeel/nomount/commit/ "$NOMOUNT_TAG"
+
       - name: Extract Prebuilt Kernel Config
         working-directory: work/common
         run: |
@@ -377,6 +397,7 @@ jobs:
           use_droidspaces: ${{ inputs.use_droidspaces }}
           use_rekernel: ${{ inputs.use_rekernel }}
           use_vpnhide: ${{ inputs.use_vpnhide }}
+          use_nomount: ${{ inputs.use_nomount }}
           use_adios: ${{ inputs.use_adios }}
 
       - name: Finalize Kernel Config

@@ -22,6 +22,8 @@ inputs:
     required: true
   use_vpnhide:
     required: true
+  use_nomount:
+    required: true
   use_adios:
     required: true
 
@@ -168,6 +170,12 @@ runs:
         if [ "${{ inputs.use_vpnhide }}" = true ]; then
           cat >> "$CONFIG_FILE" <<-'EOF'
         CONFIG_VPNHIDE=y
+        EOF
+        fi
+
+        if [ "${{ inputs.use_nomount }}" = true ]; then
+          cat >> "$CONFIG_FILE" <<-'EOF'
+        CONFIG_NOMOUNT=y
         EOF
         fi
 
