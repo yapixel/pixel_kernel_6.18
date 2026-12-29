@@ -1,0 +1,137 @@
+From: midori01 <lv@lvlv.lv>
+Subject: [PATCH] Keep the task_struct layout with SYSVIPC
+
+Structure randomization shuffles the whole task_struct when a member is
+added, so put the SysV IPC members in reserved slots.
+
+---
+diff --git a/include/linux/sched.h b/include/linux/sched.h
+--- a/include/linux/sched.h
++++ b/include/linux/sched.h
+@@ -1205,10 +1205,6 @@ struct task_struct {
+ 
+ 	struct nameidata		*nameidata;
+ 
+-#ifdef CONFIG_SYSVIPC
+-	struct sysv_sem			sysvsem;
+-	struct sysv_shm			sysvshm;
+-#endif
+ #ifdef CONFIG_DETECT_HUNG_TASK
+ 	unsigned long			last_switch_count;
+ 	unsigned long			last_switch_time;
+@@ -1695,8 +1691,13 @@ struct task_struct {
+ 	 */
+ 	struct callback_head		l1d_flush_kill;
+ #endif
++#if defined(CONFIG_SYSVIPC) && !defined(__BINDGEN__)
++	ANDROID_KABI_USE(1, struct sysv_sem sysvsem);
++	ANDROID_KABI_USE(2, struct sysv_shm sysvshm);
++#else
+ 	ANDROID_KABI_RESERVE(1);
+ 	ANDROID_KABI_RESERVE(2);
++#endif
+ 	ANDROID_KABI_RESERVE(3);
+ 	ANDROID_KABI_RESERVE(4);
+ 
+diff --git a/include/linux/shm.h b/include/linux/shm.h
+--- a/include/linux/shm.h
++++ b/include/linux/shm.h
+@@ -11,13 +11,13 @@ struct task_struct;
+ 
+ #ifdef CONFIG_SYSVIPC
+ struct sysv_shm {
+-	struct list_head shm_clist;
++	struct hlist_head shm_clist;
+ };
+ 
+ long do_shmat(int shmid, char __user *shmaddr, int shmflg, unsigned long *addr,
+ 	      unsigned long shmlba);
+ void exit_shm(struct task_struct *task);
+-#define shm_init_task(task) INIT_LIST_HEAD(&(task)->sysvshm.shm_clist)
++#define shm_init_task(task) INIT_HLIST_HEAD(&(task)->sysvshm.shm_clist)
+ #else
+ struct sysv_shm {
+ 	/* empty */
+diff --git a/ipc/shm.c b/ipc/shm.c
+--- a/ipc/shm.c
++++ b/ipc/shm.c
+@@ -73,7 +73,7 @@ struct shmid_kernel /* private to the ke
+ 	 * List by creator. task_lock(->shm_creator) required for read/write.
+ 	 * If list_empty(), then the creator is dead already.
+ 	 */
+-	struct list_head	shm_clist;
++	struct hlist_node	shm_clist;
+ 	struct ipc_namespace	*ns;
+ } __randomize_layout;
+ 
+@@ -251,7 +251,7 @@ static inline void shm_clist_rm(struct s
+ 	 * A concurrent exit_shm may do a list_del_init() as well.
+ 	 * Just do nothing if exit_shm already did the work
+ 	 */
+-	if (!list_empty(&shp->shm_clist)) {
++	if (!hlist_unhashed_lockless(&shp->shm_clist)) {
+ 		/*
+ 		 * shp->shm_creator is guaranteed to be valid *only*
+ 		 * if shp->shm_clist is not empty.
+@@ -263,7 +263,7 @@ static inline void shm_clist_rm(struct s
+ 		 * list_del_init() is a nop if the entry was already removed
+ 		 * from the list.
+ 		 */
+-		list_del_init(&shp->shm_clist);
++		hlist_del_init_rcu(&shp->shm_clist);
+ 		task_unlock(creator);
+ 	}
+ 	rcu_read_unlock();
+@@ -419,7 +419,7 @@ static int shm_try_destroy_orphaned(int
+ 	 * shm_nattch can be changed under shm_perm.lock without holding the
+ 	 * rwsem, so take the object lock before checking shm_may_destroy().
+ 	 */
+-	if (!list_empty(&shp->shm_clist))
++	if (!hlist_unhashed_lockless(&shp->shm_clist))
+ 		return 0;
+ 
+ 	shm_lock_by_ptr(shp);
+@@ -450,13 +450,13 @@ void exit_shm(struct task_struct *task)
+ 
+ 		task_lock(task);
+ 
+-		if (list_empty(&task->sysvshm.shm_clist)) {
++		if (hlist_empty(&task->sysvshm.shm_clist)) {
+ 			task_unlock(task);
+ 			break;
+ 		}
+ 
+-		shp = list_first_entry(&task->sysvshm.shm_clist, struct shmid_kernel,
+-				shm_clist);
++		shp = hlist_entry(task->sysvshm.shm_clist.first,
++				  struct shmid_kernel, shm_clist);
+ 
+ 		/*
+ 		 * 1) Get pointer to the ipc namespace. It is worth to say
+@@ -483,7 +483,7 @@ void exit_shm(struct task_struct *task)
+ 		ns = get_ipc_ns_not_zero(ns);
+ 		if (!ns) {
+ unlink_continue:
+-			list_del_init(&shp->shm_clist);
++			hlist_del_init_rcu(&shp->shm_clist);
+ 			task_unlock(task);
+ 			continue;
+ 		}
+@@ -502,7 +502,7 @@ unlink_continue:
+ 		 *    only the refcounts obtained above prevent IPC_RMID
+ 		 *    from destroying the segment or the namespace.
+ 		 */
+-		list_del_init(&shp->shm_clist);
++		hlist_del_init_rcu(&shp->shm_clist);
+ 
+ 		task_unlock(task);
+ 
+@@ -784,7 +784,7 @@ static int newseg(struct ipc_namespace *
+ 	shp->ns = ns;
+ 
+ 	task_lock(current);
+-	list_add(&shp->shm_clist, &current->sysvshm.shm_clist);
++	hlist_add_head(&shp->shm_clist, &current->sysvshm.shm_clist);
+ 	task_unlock(current);
+ 
+ 	/*

@@ -16,6 +16,8 @@ inputs:
     required: true
   ksu_debug:
     required: true
+  use_droidspaces:
+    required: true
   use_adios:
     required: true
 
@@ -137,6 +139,17 @@ runs:
         if [ "${{ inputs.variant }}" != None ] && [ "${{ inputs.ksu_debug }}" = true ]; then
           cat >> "$CONFIG_FILE" <<-'EOF'
         CONFIG_KSU_DEBUG=y
+        EOF
+        fi
+
+        if [ "${{ inputs.use_droidspaces }}" = true ]; then
+          cat >> "$CONFIG_FILE" <<-'EOF'
+        CONFIG_SYSVIPC=y
+        CONFIG_POSIX_MQUEUE=y
+        CONFIG_IPC_NS=y
+        CONFIG_PID_NS=y
+        CONFIG_DEVTMPFS=y
+        CONFIG_NTSYNC=y
         EOF
         fi
 
