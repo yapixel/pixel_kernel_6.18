@@ -49,7 +49,7 @@ layouts=$(sed -nE 's/^structures: .* ([0-9]+) in both.*/\1 structures/p' layouts
   echo
   if [ "$JOB_STATUS" = success ]; then
     echo "> [!TIP]"
-    echo "> Built and matched to the GrapheneOS \`$CFG_RELEASE\` drivers."
+    echo "> Built and matched to the GrapheneOS \`$CFG_RELEASE\` (\`$CFG_PREBUILTS_DIR\`) prebuilt modules."
   else
     echo "> [!CAUTION]"
     echo "> This build failed and was not packaged."
@@ -86,7 +86,6 @@ layouts=$(sed -nE 's/^structures: .* ([0-9]+) in both.*/\1 structures/p' layouts
   feature "VPNHide Next" "$USE_VPNHIDE" "VPNHide Next"
   feature "NoMount" "$USE_NOMOUNT" "NoMount"
   feature "fgetpriority" "$USE_FGETPRIORITY" "fgetpriority"
-  feature "Driver Partitions" "$PACKAGE_PARTITIONS" "GrapheneOS $CFG_RELEASE"
   feature "Extra Features & Fixes" "$USE_EXTRA_FEATURES"
   feature "RKP vb_state Green" "$USE_RKPVB"
   feature "Droidspaces & NTSync" "$USE_DROIDSPACES"

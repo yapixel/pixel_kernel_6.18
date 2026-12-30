@@ -17,7 +17,7 @@ concurrency:
 
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  CONFIG: .github/config/rango.json
+  CONFIG: .github/config/cheetah.json
 
 defaults:
   run:
@@ -43,7 +43,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        item: [clang, rust, build-tools, clang-tools, kernel, prebuilts, partitions]
+        # Re-add partitions once GrapheneOS ships an official 6.18 OTA for cheetah
+        item: [clang, rust, build-tools, clang-tools, kernel, prebuilts]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -72,10 +73,7 @@ jobs:
               url="https://codeload.github.com/$(cfg kernel_repo)/tar.gz/$commit" ;;
             prebuilts)
               asset="prebuilts-$(cfg device)-$(cfg release).tar.gz"
-              url="https://codeload.github.com/$(cfg prebuilts_repo)/tar.gz/refs/tags/$(cfg release)" ;;
-            partitions)
-              asset="partitions-$(cfg device)-$(cfg release).tar.gz"
-              url="https://releases.grapheneos.org/$(cfg device)-ota_update-$(cfg release).zip" ;;
+              url="https://codeload.github.com/$(cfg prebuilts_repo)/tar.gz/$(cfg prebuilts_ref)" ;;
           esac
           tag=$(cfg mirror_tag)
           exists=false
@@ -95,16 +93,8 @@ jobs:
           mkdir tree
           case "${{ matrix.item }}" in
             clang-tools) tar -xzf download.tar.gz -C tree --strip-components=2 --wildcards '*/linux-x86/*' ;;
-            prebuilts) tar -xzf download.tar.gz -C tree --strip-components=3 --wildcards "*/grapheneos/$(jq -r .device "$CONFIG")/*" ;;
+            prebuilts) tar -xzf download.tar.gz -C tree --strip-components=3 --wildcards "*/grapheneos/$(jq -r .prebuilts_dir "$CONFIG")/*" ;;
             kernel) tar -xzf download.tar.gz -C tree --strip-components=1 ;;
-            partitions)
-              gh release download -R ssut/payload-dumper-go v2.1.0 -p '*_linux_amd64.tar.gz' -p '*sha256checksums.txt' 2>/dev/null || \
-                gh release download -R ssut/payload-dumper-go 2.1.0 -p '*_linux_amd64.tar.gz' -p '*sha256checksums.txt'
-              sha256sum --ignore-missing -c payload-dumper-go_sha256checksums.txt
-              mkdir dumper && tar -xzf payload-dumper-go_*_linux_amd64.tar.gz -C dumper
-              unzip -p download.tar.gz payload.bin > payload.bin
-              "$(find dumper -name payload-dumper-go -type f)" -p vendor_kernel_boot,vendor_dlkm,system_dlkm,dtbo -o tree payload.bin
-              rm payload.bin ;;
             *) tar -xzf download.tar.gz -C tree ;;
           esac
 
@@ -133,24 +123,6 @@ jobs:
               echo "$matched of $total modules match the pinned kernel"
               [ "$total" -gt 0 ]
               [ "$matched" -eq "$total" ] ;;
-            partitions)
-              ls -l
-              curl -fsSL --retry 5 "https://codeload.github.com/$(cfg prebuilts_repo)/tar.gz/refs/tags/$(cfg release)" | tar -xz -C .. --strip-components=2 --wildcards "*/grapheneos/$(cfg device)/*"
-              flat="../$(cfg device)"
-              for part in vendor_dlkm system_dlkm; do
-                mkdir "../$part"
-                debugfs -R "rdump /lib/modules ../$part" "$part.img" 2>/dev/null
-                count=0
-                while read -r path; do
-                  file=$(find "../$part" -name "$(basename "$path")" | head -1)
-                  cmp "$file" "$flat/$(basename "$path")"
-                  count=$((count + 1))
-                done < "$flat/$part.modules.load"
-                echo "$part: $count modules identical to the prebuilts"
-                [ "$count" -gt 0 ]
-              done
-              [ "$(head -c 8 vendor_kernel_boot.img)" = VNDRBOOT ]
-              cmp -n "$(stat -c %s "$flat/dtbo.img")" dtbo.img "$flat/dtbo.img" ;;
           esac
           rm -f version
 

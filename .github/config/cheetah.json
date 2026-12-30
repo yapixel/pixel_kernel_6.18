@@ -1,0 +1,20 @@
+{
+  "device": "cheetah",
+  "prebuilts_dir": "pantah",
+  "release": "96dc16f019d9",
+  "mirror_tag": "source-6.18",
+  "kernel_version": "6.18.70",
+  "kernel_repo": "GrapheneOS/kernel_common-6.18",
+  "kernel_commit": "76f43a811bcb625988bbf1a3b000afb22268db22",
+  "prebuilts_repo": "GrapheneOS/device_google_pixel-kernels_6.18",
+  "prebuilts_ref": "96dc16f019d9af694f2017cd2bf6522a752f9acd",
+  "localversion": "-android17-6-g76f43a811bcb-pantah",
+  "randstruct_hash": "c5b0047ff328fad625ba3711b999ee8b625f50f5bbd1e3f44d02d47adf25c270",
+  "clang_version": "r596125",
+  "clang_commit": "4a7d0a5e443c27d8f68fbd46abfab464e1355a69",
+  "rust_version": "1.91.1.p5",
+  "rust_commit": "bd37566402c8fca6bededdd4932cd33cc4baa3ab",
+  "build_tools_commit": "78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4",
+  "clang_tools_repo": "GrapheneOS/kernel_prebuilts_clang-tools",
+  "clang_tools_commit": "08326849a1d2fa63cea307c4fa7b673a7c706da2"
+}
